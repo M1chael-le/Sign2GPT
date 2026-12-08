@@ -1,3 +1,6 @@
+import time
+
+from configs.base.base_utils import use_wandb
 from configs.phoenix2014t.phoenix_stage1_configs.PHX_example_s1_dyn_config import (
     get_config as get_base_config,
 )
@@ -15,4 +18,6 @@ def get_config():
     cfg.train_length = 50
     cfg.val_length = 20
     cfg.log_every = 10
-    return cfg
+    # logs to wandb (group `smoke`) to test the logging too; a new wandb run every time
+    return use_wandb(cfg, group="smoke", tags=["stage1", "smoke"],
+                     run_id=f"{cfg.name}-{time.strftime('%Y%m%d-%H%M%S')}")

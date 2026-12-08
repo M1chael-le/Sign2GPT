@@ -13,6 +13,8 @@
 # Batch size = 8 x number of GPUs (set in the config). Resumes automatically from
 # the latest checkpoint in the save_dir if the job is resubmitted.
 #
+# Default config: the wandb-logged retrain (PHX_retrain_s1_config, project `sign2gpt`).
+#
 # Usage: sbatch Batch/stage1.sbatch [config]
 #
 # Smoke test first (1 short epoch, own save_dir, ~10 min):
@@ -21,7 +23,7 @@
 
 set -euo pipefail
 
-CONFIG="${1:-configs/phoenix2014t/phoenix_stage1_configs/PHX_example_s1_dyn_config.py}"
+CONFIG="${1:-configs/phoenix2014t/phoenix_stage1_configs/PHX_retrain_s1_config.py}"
 WS=/pfs/work9/workspace/scratch/ka_uvelk-models/Sign2GPT
 
 source /home/ka/ka_stud/ka_uvelk/miniconda3/etc/profile.d/conda.sh
@@ -31,6 +33,10 @@ cd /pfs/data6/home/ka/ka_stud/ka_uvelk/models/Sign2GPT
 # The DINOv2 loader reads /tmp/tmp.pth (loaded with strict=False), so make sure it
 # is the verified ViT-S/14 checkpoint and not a stale file.
 cp "$WS/pretrained/dinov2_vits14_pretrain.pth" /tmp/tmp.pth
+
+# wandb: login from ~/.netrc; local run files kept in the workspace (not the node's /tmp)
+export WANDB_DIR="$WS/wandb"
+mkdir -p "$WANDB_DIR"
 
 nvidia-smi --query-gpu=name,memory.total --format=csv
 # ignite reads the SLURM task layout (SLURM_NTASKS/PROCID/LOCALID), so launch via srun.

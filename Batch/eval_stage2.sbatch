@@ -14,6 +14,8 @@
 # All predictions are printed to the .out log; the scores are at the end.
 #
 # Usage: sbatch Batch/eval_stage2.sbatch [config] [best|latest] [max_batches]
+# Default config: the retrain; for the first run pass
+#   configs/phoenix2014t/phoenix_stage2_configs/PHX_example_s2_dyn_config.py
 #
 # Smoke test (5 batches per split):
 #   sbatch -p dev_gpu_h100 -t 00:30:00 Batch/eval_stage2.sbatch \
@@ -21,7 +23,7 @@
 
 set -euo pipefail
 
-CONFIG="${1:-configs/phoenix2014t/phoenix_stage2_configs/PHX_example_s2_dyn_config.py}"
+CONFIG="${1:-configs/phoenix2014t/phoenix_stage2_configs/PHX_retrain_s2_config.py}"
 CKPT="${2:-best}"
 MAX_BATCHES="${3:-}"
 WS=/pfs/work9/workspace/scratch/ka_uvelk-models/Sign2GPT

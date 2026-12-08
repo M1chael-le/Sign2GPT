@@ -3,7 +3,7 @@ import socket
 
 
 CONFIG = {
-    "WANDB_API_KEY": "<YOUR_WANDB_API_KEY>",
+    # WANDB_API_KEY: not set here, wandb uses the login in ~/.netrc (`wandb login`)
     "WANDB_IGNORE_GLOBS": "*.patch",
     "WANDB_DISABLE_CODE": "true",
     "TOKENIZERS_PARALLELISM": "false",
@@ -14,6 +14,6 @@ CONFIG = {
     "WANDB_HOST": (
         f"{socket.gethostname()}"
         if os.getenv("SLURM_JOB_ID") is None
-        else f"{os.getenv('SLURM_ARRAY_JOB_ID')}_{os.getenv('SLURM_ARRAY_TASK_ID')}-{socket.gethostname()}"
+        else f"{os.getenv('SLURM_JOB_ID')}-{socket.gethostname()}"
     ),
 }
