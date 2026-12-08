@@ -139,7 +139,7 @@ def get_config():
     post_params = {
         "in_dim": dim_model,
         "hidden_dim": 300,
-        "num_classes": 7918,
+        "num_classes": 7925,
         "dropout": 0.2,
         "class_temperature": 0.1,
         "time_temperature": 0.1,
