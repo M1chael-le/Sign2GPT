@@ -3,9 +3,9 @@
 #SBATCH --partition=gpu_h100
 #SBATCH --gres=gpu:1
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=16
-#SBATCH --mem=64000
-#SBATCH --time=72:00:00
+#SBATCH --cpus-per-task=6
+#SBATCH --mem=24000
+#SBATCH --time=16:00:00
 #SBATCH --output=/pfs/work9/workspace/scratch/ka_uvelk-models/Sign2GPT/logs/slurm-%x-%j.out
 #SBATCH --error=/pfs/work9/workspace/scratch/ka_uvelk-models/Sign2GPT/logs/slurm-%x-%j.err
 
@@ -20,6 +20,10 @@
 # Smoke test first (1 short epoch, own save_dir, ~10 min):
 #   sbatch -p dev_gpu_h100 -t 00:30:00 Batch/stage1.sbatch \
 #     configs/phoenix2014t/phoenix_stage1_configs/PHX_smoke_s1_config.py
+
+# Resources: billing (fairshare) on this cluster counts CPUs only, so few are requested.
+# First run (16 CPUs, 8 workers): ~5.2 cores busy on average, 13.4 GB RAM peak.
+# DataLoader workers = CPUs - 1 (configs/base/base_utils.py:get_num_workers).
 
 set -euo pipefail
 
