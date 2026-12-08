@@ -142,7 +142,7 @@ def get_config():
     post_params = {
         "in_dim": dim_model,
         "hidden_dim": 300,
-        "num_classes": 2306, # NOTE: if using the config in github release pkl then num classes is 2533, spacy seems to have changed something
+        "num_classes": 2533, # len(dict_lem_to_id) of the official release v0.0.1 processed_words.phx_pkl (ours with spaCy 3.7.5 gives 2338). NOTE: if using the config in github release pkl then num classes is 2533, spacy seems to have changed something
         "dropout": 0.2,
         "class_temperature": 0.1,
         "time_temperature": 0.1,

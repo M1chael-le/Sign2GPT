@@ -13,7 +13,7 @@ import random
 import os
 
 os.environ["TRITON_CACHE_DIR"] = "/tmp"
-os.environ["TRANSFORMERS_CACHE"] = "/tmp"
+os.environ.setdefault("TRANSFORMERS_CACHE", "/tmp")  # keep a cache dir set by the job script
 torch.hub.set_dir("/tmp")
 
 

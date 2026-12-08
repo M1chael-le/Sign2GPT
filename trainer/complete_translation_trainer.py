@@ -245,7 +245,7 @@ class Trainer(BaseTrainer):
                 output_transform=text_transform
             )
         if "orouge" in list_of_metrics:
-            from metrics.rouge_metric import RougeMetric
+            from metrics.rouge_score import RougeMetric
 
             def text_transform(x):
                 p_words = []
@@ -316,7 +316,7 @@ class Trainer(BaseTrainer):
                 output_transform=autoreg_text_transform
             )
         if "arouge" in list_of_metrics:
-            from metrics.bleu_score import BLEUScore
+            from metrics.rouge_score import RougeMetric
 
             def autoreg_text_transform2(a):
                 x = a["y_pred"]["generated"]

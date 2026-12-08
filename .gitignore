@@ -173,3 +173,5 @@ docker_stderror
 *.mp4
 *.ipynb
 file_names/
+# Local dataset files (PHOENIX-2014T corpus CSVs, pseudo-gloss pickles)
+/data/
