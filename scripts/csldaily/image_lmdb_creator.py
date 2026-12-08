@@ -10,6 +10,7 @@ import numpy as np
 from tqdm import tqdm
 from PIL import Image
 from time import time
+import tempfile
 import io
 import lmdb
 import pickle
@@ -44,7 +45,7 @@ video_path = str(data_dir / f"{id}.mp4")
 
 n_bytes = 2**40
 
-tmp_dir = Path("/tmp") / f"TEMP_{time()}"
+tmp_dir = Path(tempfile.mkdtemp(prefix="TEMP_", dir="/tmp"))  # unique: parallel workers collided on time()
 env = lmdb.open(path=str(tmp_dir), map_size=n_bytes)
 txn = env.begin(write=True)
 
