@@ -30,6 +30,13 @@ parser.add_argument(
 )
 
 parser.add_argument(
+    "--tsv",
+    type=str,
+    default=None,
+    help="CSL-Daily: data.tsv with `name`/`split` columns; frames are in <frames_dir>/<name>",
+)
+
+parser.add_argument(
     "--delete_bad",
     action="store_true",
     help="remove broken/incomplete lmdbs so that a re-run recreates them",
@@ -38,11 +45,11 @@ parser.add_argument(
 params, unknown = parser.parse_known_args()
 
 
-def check(name, split):
+def check(name, frame_dir):
     lmdb_path = Path(params.lmdb_dir) / name
     if not lmdb_path.is_dir():
         return "missing"
-    num_pngs = len(list((Path(params.frames_dir) / split / name).glob("*.png")))
+    num_pngs = sum(1 for f in Path(frame_dir).iterdir() if f.suffix in (".png", ".jpg"))
     try:
         with lmdb.open(
             path=str(lmdb_path), readonly=True, lock=False, readahead=False
@@ -63,12 +70,18 @@ def check(name, split):
 
 
 bad = []
-for split in ["train", "dev", "test"]:
-    df = pd.read_csv(f"{params.csv_dir}/PHOENIX-2014-T.{split}.corpus.csv", sep="|")
-    for name in tqdm(df.name.unique(), desc=split):
-        err = check(name, split)
-        if err is not None:
-            bad.append((split, name, err))
+if params.tsv is not None:  # CSL-Daily: <frames_dir>/<name>
+    df = pd.read_csv(params.tsv, sep="\t")
+    videos = [(s, n, Path(params.frames_dir) / n) for s, n in zip(df.split, df.name)]
+else:  # PHOENIX-2014T: <frames_dir>/<split>/<name>
+    videos = []
+    for split in ["train", "dev", "test"]:
+        df = pd.read_csv(f"{params.csv_dir}/PHOENIX-2014-T.{split}.corpus.csv", sep="|")
+        videos += [(split, n, Path(params.frames_dir) / split / n) for n in df.name.unique()]
+for split, name, frame_dir in tqdm(videos):
+    err = check(name, frame_dir)
+    if err is not None:
+        bad.append((split, name, err))
 
 for split, name, err in bad:
     print(f"BAD {split} {name}: {err}")

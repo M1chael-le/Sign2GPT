@@ -11,7 +11,8 @@ from train_utils.checkpoint_helpers import (
 )
 
 
-def get_config():
+def get_config(stage1_name="configs.csldaily.csldaily_stage1_configs.CSL_example_s1_config"):
+    # stage1_name: config module whose best checkpoint (in its save_dir) stage 2 starts from
     cfg = config_dict.ConfigDict()
     cfg.name = Path(os.path.realpath(__file__)).stem
     base_name = Path(os.path.realpath(__file__)).parent.name
@@ -41,7 +42,7 @@ def get_config():
         # * ((torch.cuda.mem_get_info()[1] / 10**6) / 24000)
     )
     cfg.accum = 1
-    cfg.num_workers = min(min(cfg.bs, int(10 * torch.cuda.device_count())), 10)
+    cfg.num_workers = get_num_workers(cfg.bs)  # follows the CPUs requested from SLURM
 
     cfg.gate_grad_multiplier = 1.0
 
@@ -144,7 +145,7 @@ def get_config():
     cfg.pretext = ""
     cfg.replacement_pickle = f"{code_path}/data/csldaily/csldaily_replacements.csl_pkl"
     
-    cfg.stage1_name = "configs.csldaily.csldaily_stage1_configs.CSL_example_s1_config"
+    cfg.stage1_name = stage1_name
     mod = importlib.import_module(cfg.stage1_name, package=None)
     stage1_config = mod.get_config()
 
@@ -153,7 +154,7 @@ def get_config():
     stage1_params = stage1_config["model_params"].to_dict()
     stage1_ckpt_dir = stage1_config["save_dir"]
     stage1_ckpt = get_best_checkpoint_details(stage1_ckpt_dir, best_checkpoint_name="_result_checkpoint_")[0]
-    assert stage1_ckpt is not None and stage1_ckpt != ""
+    assert stage1_ckpt is not None and stage1_ckpt != "", f"no best stage 1 checkpoint in {stage1_ckpt_dir}"
     cfg.model_name = "models.trial_models.test_stage2_model"
     cfg.model_params = {
         "stage1_name": stage1_name,

@@ -22,6 +22,9 @@
 #
 # Usage: sbatch Batch/stage2.sbatch [config]
 #
+# CSL-Daily (2.6x the data, ~17 h+; pass a longer time limit):
+#   sbatch -t 40:00:00 Batch/stage2.sbatch configs/csldaily/csldaily_stage2_configs/CSL_run_s2_config.py
+#
 # Smoke test first (2 short epochs, own save_dir):
 #   sbatch -p dev_gpu_h100 -t 00:30:00 Batch/stage2.sbatch \
 #     configs/phoenix2014t/phoenix_stage2_configs/PHX_smoke_s2_config.py

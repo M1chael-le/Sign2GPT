@@ -37,7 +37,7 @@ def get_config():
         # * ((torch.cuda.mem_get_info()[1] / 10**6) / 24000)
     )
     cfg.accum = 1
-    cfg.num_workers = min(min(cfg.bs, int(10 * torch.cuda.device_count())), 10)
+    cfg.num_workers = get_num_workers(cfg.bs)  # follows the CPUs requested from SLURM
 
     cfg.gate_grad_multiplier = 1.0
 

@@ -16,6 +16,8 @@
 # Usage: sbatch Batch/eval_stage2.sbatch [config] [best|latest] [max_batches]
 # Default config: the retrain; for the first run pass
 #   configs/phoenix2014t/phoenix_stage2_configs/PHX_example_s2_dyn_config.py
+# CSL-Daily: configs/csldaily/csldaily_stage2_configs/CSL_run_s2_config.py
+#   (BLEU/ROUGE on characters, apply_metric_splitter = True)
 #
 # Smoke test (5 batches per split):
 #   sbatch -p dev_gpu_h100 -t 00:30:00 Batch/eval_stage2.sbatch \
