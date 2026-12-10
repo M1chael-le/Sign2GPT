@@ -42,6 +42,14 @@ parser.add_argument(
     help="only evaluate this many batches per split (for smoke tests)",
 )
 
+parser.add_argument(
+    "--fp8_weights",
+    action="store_true",
+    help="quantize the frozen LLM weights to FP8 (e4m3, per output channel) after "
+    "loading the checkpoint (post-training, weight-only; adaptors/LoRA and lm_head "
+    "stay as they are)",
+)
+
 params, unknown = parser.parse_known_args()
 
 
@@ -52,10 +60,20 @@ def load_config(path):
     return mod.get_config()
 
 
-def evaluate(local_rank, cfg, max_batches):
+def evaluate(local_rank, cfg, max_batches, fp8_weights):
     mod = importlib.import_module(cfg.main_runner, package=None)
-    trainer = mod.Trainer(local_rank, cfg)
+    trainer = mod.Trainer(local_rank, cfg)  # loads the checkpoint
     _, valid_dl, test_dl = trainer.get_only_dataloaders()
+
+    if fp8_weights:
+        from models.model_utils.fp8_weights import quantize_fp8_weights
+
+        model = getattr(trainer.model, "module", trainer.model)  # unwrap DDP
+        q = quantize_fp8_weights(model.lang_model)
+        print(
+            f"FP8 weights: {q['layers']} linear layers, {q['params'] / 1e9:.3f}B weights, "
+            f"{q['bytes_before'] / 1e9:.2f} GB -> {q['bytes_fp8'] / 1e9:.2f} GB"
+        )
 
     results = {}
     for split, engine, dl in [
@@ -66,7 +84,11 @@ def evaluate(local_rank, cfg, max_batches):
         results[split] = engine.state.metrics
 
     if idist.get_rank() == 0:
-        print("=" * 30, "RESULTS", f"({cfg.save_dir}, {cfg.load_from_ckpt})", "=" * 30)
+        print(
+            "=" * 30, "RESULTS",
+            f"({cfg.save_dir}, {cfg.load_from_ckpt}{', FP8 weights' if fp8_weights else ''})",
+            "=" * 30,
+        )
         for split, metrics in results.items():
             print(f"[{split}]")
             pprint(
@@ -84,4 +106,4 @@ if __name__ == "__main__":
         torch.cuda.device_count() if torch.cuda.device_count() > 1 else None
     )
     with idist.Parallel("nccl", nproc_per_node=nproc_per_node) as parallel:
-        parallel.run(evaluate, cfg, params.max_batches)
+        parallel.run(evaluate, cfg, params.max_batches, params.fp8_weights)

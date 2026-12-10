@@ -22,6 +22,11 @@
 # Smoke test (5 batches per split):
 #   sbatch -p dev_gpu_h100 -t 00:30:00 Batch/eval_stage2.sbatch \
 #     configs/phoenix2014t/phoenix_stage2_configs/PHX_smoke_s2_config.py latest 5
+#
+# Post-training FP8 weight-only quantization of the LLM (adaptors/LoRA and lm_head
+# stay bf16): add --fp8_weights after the first three arguments (max_batches may be ""):
+#   sbatch Batch/eval_stage2.sbatch \
+#     configs/phoenix2014t/phoenix_stage2_configs/PHX_example_s2_dyn_config.py best "" --fp8_weights
 
 # Resources: billing (fairshare) on this cluster counts CPUs only, so few are requested.
 # First eval (16 CPUs): ~1.1 cores busy on average, 16 GB RAM peak.
@@ -44,4 +49,4 @@ cp "$WS/pretrained/dinov2_vits14_pretrain.pth" /tmp/tmp.pth
 
 nvidia-smi --query-gpu=name,memory.total --format=csv
 srun python scripts/phoenix2014t/eval_stage2.py --config "$CONFIG" --load_from_ckpt "$CKPT" \
-    ${MAX_BATCHES:+--max_batches "$MAX_BATCHES"}
+    ${MAX_BATCHES:+--max_batches "$MAX_BATCHES"} "${@:4}"
