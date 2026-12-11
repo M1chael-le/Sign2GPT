@@ -21,7 +21,7 @@
 # Output: $WS/fp8_eval/<config name>/
 #
 # Usage: sbatch Batch/fp8_llm_eval.sbatch CONFIG [best|latest] [max_batches] [variants...]
-#   default variants: fp32 none fp8_w fp8_w_all fp8_w8a8
+#   default variants: none fp8_w fp8_w_all fp8_w8a8
 #   sbatch Batch/fp8_llm_eval.sbatch configs/phoenix2014t/phoenix_stage2_configs/PHX_retrain_s2_config.py
 #   sbatch Batch/fp8_llm_eval.sbatch configs/csldaily/csldaily_stage2_configs/CSL_run_s2_config.py
 # Smoke test: sbatch -p dev_gpu_h100 -t 00:30:00 Batch/fp8_llm_eval.sbatch CONFIG best 3
@@ -32,7 +32,7 @@ CONFIG="$1"
 CKPT="${2:-best}"
 MAX_BATCHES="${3:-}"
 VARIANTS=("${@:4}")
-[ ${#VARIANTS[@]} -eq 0 ] && VARIANTS=(fp32 none fp8_w fp8_w_all fp8_w8a8)
+[ ${#VARIANTS[@]} -eq 0 ] && VARIANTS=(none fp8_w fp8_w_all fp8_w8a8)
 WS=/pfs/work9/workspace/scratch/ka_uvelk-models/Sign2GPT
 REPO=/pfs/data6/home/ka/ka_stud/ka_uvelk/models/Sign2GPT
 NAME=$(basename "$CONFIG" .py)

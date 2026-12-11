@@ -34,7 +34,7 @@ params = parser.parse_args()
 
 
 def load_llm(meta):
-    lm = XGLMForCausalLM.from_pretrained(meta["lm_name"])  # fp32, as in the trainer
+    lm = XGLMForCausalLM.from_pretrained(meta["lm_name"])  # casts itself to bf16, as in the trainer
     if meta["new_token_length"] is not None:
         lm.resize_token_embeddings(meta["new_token_length"])
     lm.init_adaptor(**meta["adaptor_params"])
@@ -108,7 +108,7 @@ def main():
 
     refs = [t for b in batches for t in targets(b["sentences"], meta)]
     stats.update(score(preds, refs))
-    # how many predictions equal the original pipeline's (training env, fp32 LLM)
+    # how many predictions equal the original pipeline's (training env, PyTorch 2.3)
     ref_preds = [p for b in batches for p in decode(b["ref_ids"], tok, meta)]
     stats["same_as_reference"] = sum(a == r for a, r in zip(preds, ref_preds)) / n
     stats["variant"] = params.variant

@@ -7,7 +7,7 @@ trainer's evaluation mode) and saves per test batch, in loader order:
   text_ids   the pretext ids generation starts from
   adaptor_x  the sign features after the post model (inputs_adaptors of XGLM)
   adaptor_mask
-  ref_ids    the ids the original pipeline generates (fp32 LLM, bf16 autocast, beam
+  ref_ids    the ids the original pipeline generates (bf16 autocast, beam
              search with cfg.gen_params): the reference the split is checked against
   sentences  the target sentences
 plus the tokenizer and the settings needed to rebuild the LLM and score its output.

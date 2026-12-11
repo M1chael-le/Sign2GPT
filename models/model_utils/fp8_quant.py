@@ -1,8 +1,9 @@
 """Post-training FP8 (e4m3) quantization of the XGLM language model with real FP8
 storage (torchao), the same variants as in SpaMo (spamo/fp8_quant.py there):
 
-  fp32       the LLM as Sign2GPT stores and evaluates it: fp32 weights, bf16 autocast
-  none       bf16 weights (the baseline the FP8 variants are compared against)
+  none       the LLM as Sign2GPT stores and evaluates it (the baseline): XGLM in bf16
+             (Sign2GPT's XGLM class casts itself in __init__), adaptors and LoRA in fp32
+             (added afterwards), bf16 autocast
   fp8_w      weight-only: every XGLM linear layer except lm_head is stored in FP8 with
              one scale per output channel and dequantized for the matmul (bf16 compute)
   fp8_w_all  fp8_w + lm_head and the token embedding (tied in XGLM) in FP8: one FP8
@@ -14,7 +15,7 @@ Differences to SpaMo:
 - LoRA is not merged. XGLM's q/k/v projections are shared by the self-attention (with
   its LoRA) and the gated cross-attention to the sign features (with the adaptor LoRA),
   so folding either LoRA into the shared weights would change the other path. Both
-  LoRAs, the adaptor gates and the layer norms stay bf16; only the pretrained XGLM
+  LoRAs, the adaptor gates and the layer norms stay as stored; only the pretrained XGLM
   weights are quantized.
 - lm_head and the token embedding are one tied matrix (256k x 2048, about 30% of XGLM).
 
@@ -27,9 +28,9 @@ import torch
 from torch import nn
 
 FP8 = torch.float8_e4m3fn
-VARIANTS = ("fp32", "none", "fp8_w", "fp8_w_all", "fp8_w8a8")
+VARIANTS = ("none", "fp8_w", "fp8_w_all", "fp8_w8a8")
 SCALE_LB = 1e-12  # lower bound on max|row| for per-row scales (activations, lm_head)
-SKIP = ("adaptor", "lora")  # Sign2GPT's trained modules stay bf16
+SKIP = ("adaptor", "lora")  # Sign2GPT's trained modules stay as stored
 
 
 class FP8TiedEmbedding(nn.Module):
@@ -85,9 +86,6 @@ def quantize_xglm(lm: nn.Module, variant: str) -> dict:
     assert variant in VARIANTS, variant
     n_linear = sum(isinstance(m, nn.Linear) for m in lm.modules())
     stats = {"linear_layers": n_linear, "quantized_linear_layers": 0}
-    if variant == "fp32":
-        return stats
-    lm.to(torch.bfloat16)
     if variant == "none":
         return stats
 
