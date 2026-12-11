@@ -121,7 +121,7 @@ def dump(local_rank, cfg, out, max_batches):
                 )
                 t1 = sync_time()
                 text_ids = mi["text_ids"][:, :P]
-                out = model.lang_model.generate(
+                gen = model.lang_model.generate(
                     input_ids=text_ids,
                     inputs_adaptors=post["x"],
                     adaptor_mask=post["mask"].bool(),
@@ -137,7 +137,7 @@ def dump(local_rank, cfg, out, max_batches):
                     "text_ids": text_ids.cpu(),
                     "adaptor_x": post["x"].cpu(),
                     "adaptor_mask": post["mask"].bool().cpu(),
-                    "ref_ids": out[:, P:].cpu(),
+                    "ref_ids": gen[:, P:].cpu(),
                     "sentences": list(x["targets"]["sentence"]),
                 }
             )
