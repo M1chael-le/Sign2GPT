@@ -23,10 +23,13 @@
 #   sbatch -p dev_gpu_h100 -t 00:30:00 Batch/eval_stage2.sbatch \
 #     configs/phoenix2014t/phoenix_stage2_configs/PHX_smoke_s2_config.py latest 5
 #
-# Post-training FP8 weight-only quantization of the LLM (adaptors/LoRA and lm_head
-# stay bf16): add --fp8_weights after the first three arguments (max_batches may be ""):
-#   sbatch Batch/eval_stage2.sbatch \
-#     configs/phoenix2014t/phoenix_stage2_configs/PHX_example_s2_dyn_config.py best "" --fp8_weights
+# Compression evaluation (test split only): the model as stored and with post-training
+# FP8 weight-only quantization of the LLM (adaptors/LoRA and lm_head stay as stored), in
+# one job on the same GPU; reports BLEU/ROUGE plus model size, GPU memory, generation and
+# compression time, also written to <save_dir>/compression_eval/<variant>.json.
+# Add --compress after the first three arguments (max_batches may be ""):
+#   sbatch -t 02:00:00 Batch/eval_stage2.sbatch \
+#     configs/phoenix2014t/phoenix_stage2_configs/PHX_retrain_s2_config.py best "" --compress none fp8_w
 
 # Resources: billing (fairshare) on this cluster counts CPUs only, so few are requested.
 # First eval (16 CPUs): ~1.1 cores busy on average, 16 GB RAM peak.

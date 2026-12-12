@@ -1,6 +1,9 @@
 from argparse import ArgumentParser
+import gc
 import importlib.util
+import json
 import os
+import time
 import sys
 from pathlib import Path
 from pprint import pprint
@@ -43,11 +46,14 @@ parser.add_argument(
 )
 
 parser.add_argument(
-    "--fp8_weights",
-    action="store_true",
-    help="quantize the frozen LLM weights to FP8 (e4m3, per output channel) after "
-    "loading the checkpoint (post-training, weight-only; adaptors/LoRA and lm_head "
-    "stay as they are)",
+    "--compress",
+    nargs="+",
+    choices=["none", "fp8_w"],
+    default=None,
+    help="compression evaluation instead of the normal one: test split only, each "
+    "variant in turn on the same GPU (none = the model as stored, fp8_w = post-training "
+    "FP8 weight-only quantization of the LLM, models/model_utils/fp8_weights.py), "
+    "reporting BLEU/ROUGE plus model size, GPU memory, generation and compression time",
 )
 
 params, unknown = parser.parse_known_args()
@@ -60,20 +66,96 @@ def load_config(path):
     return mod.get_config()
 
 
-def evaluate(local_rank, cfg, max_batches, fp8_weights):
+def sync_time():
+    torch.cuda.synchronize()
+    return time.perf_counter()
+
+
+def compression_eval(trainer, cfg, test_dl, max_batches, variants):
+    """Test split for each variant in turn (same process and GPU, so the numbers
+    compare). Measures, like SpaMo's FP8 evaluation (spamo/t5_slt.py there):
+      llm/sign_encoder/model_size_gb  bytes of parameters + buffers (FP8 data + scales)
+      weights_on_gpu_gb, peak_mem_gb, peak_reserved_gb  GPU memory (whole model)
+      gen_ms_per_sample(_warm)  LLM generation (lang_model.generate) per test sentence,
+                                _warm without the first batch
+      test_time_s, compress_time_s
+    """
+    from models.model_utils.fp8_weights import quantize_fp8_weights, tensor_bytes
+
+    assert variants == sorted(variants, key=["none", "fp8_w"].index), \
+        "quantization is in place: give none before fp8_w"
+    model = getattr(trainer.model, "module", trainer.model)  # unwrap DDP
+    lm = model.lang_model
+
+    gen_times = []
+    generate = lm.generate
+
+    def timed_generate(*args, **kwargs):  # the LLM part of the test step
+        t0 = sync_time()
+        out = generate(*args, **kwargs)
+        gen_times.append((sync_time() - t0, kwargs["input_ids"].shape[0]))
+        return out
+
+    lm.generate = timed_generate
+    out_dir = os.path.join(cfg.save_dir, "compression_eval")
+    os.makedirs(out_dir, exist_ok=True)
+    for variant in variants:
+        t0 = sync_time()
+        if variant == "fp8_w":
+            stats = quantize_fp8_weights(lm)
+        else:
+            stats = {"quantized_linear_layers": 0, "quantized_params": 0}
+        stats["compress_time_s"] = sync_time() - t0
+        stats["llm_size_gb"] = tensor_bytes(lm) / 1e9
+        stats["sign_encoder_size_gb"] = (tensor_bytes(model.sign_model) + tensor_bytes(model.post_model)) / 1e9
+        stats["model_size_gb"] = tensor_bytes(model) / 1e9
+        stats["llm_params_m"] = sum(p.numel() for p in lm.parameters()) / 1e6 + stats["quantized_params"] / 1e6
+        print(f"Compression {variant}: {stats}", flush=True)
+
+        # the engine keeps the last batch and its outputs (logits over the vocabulary)
+        # from the previous variant; drop them so they are not counted
+        trainer.test_tester.state.output = None
+        trainer.test_tester.state.batch = None
+        gc.collect()
+        torch.cuda.empty_cache()
+        stats["weights_on_gpu_gb"] = torch.cuda.memory_allocated() / 1e9
+        torch.cuda.reset_peak_memory_stats()
+        gen_times.clear()
+        t0 = sync_time()
+        trainer.test_tester.run(test_dl, max_epochs=1, epoch_length=max_batches)
+        stats["test_time_s"] = sync_time() - t0
+        stats["peak_mem_gb"] = torch.cuda.max_memory_allocated() / 1e9
+        stats["peak_reserved_gb"] = torch.cuda.max_memory_reserved() / 1e9
+        n = sum(b for _, b in gen_times)
+        stats["n_samples"] = n
+        stats["gen_time_s"] = sum(t for t, _ in gen_times)
+        stats["gen_ms_per_sample"] = 1000 * stats["gen_time_s"] / n
+        if len(gen_times) > 1:
+            stats["gen_ms_per_sample_warm"] = (
+                1000 * sum(t for t, _ in gen_times[1:]) / sum(b for _, b in gen_times[1:])
+            )
+        for k, v in trainer.test_tester.state.metrics.items():
+            if "ableu" in k or "arouge" in k:
+                if isinstance(v, dict):
+                    stats.update({f"{k.split('/')[-1]}_{m}": float(x) for m, x in v.items()})
+                else:
+                    stats[k.split("/")[-1]] = float(v)
+        stats.update(variant=variant, slurm_job=os.environ.get("SLURM_JOB_ID", ""),
+                     gpu=torch.cuda.get_device_name(), torch_version=torch.__version__)
+        if idist.get_rank() == 0:
+            with open(os.path.join(out_dir, f"{variant}.json"), "w") as f:
+                json.dump(stats, f, indent=1)
+            print(f"RESULT {variant}: {json.dumps(stats)}", flush=True)
+
+
+def evaluate(local_rank, cfg, max_batches, compress):
     mod = importlib.import_module(cfg.main_runner, package=None)
     trainer = mod.Trainer(local_rank, cfg)  # loads the checkpoint
     _, valid_dl, test_dl = trainer.get_only_dataloaders()
 
-    if fp8_weights:
-        from models.model_utils.fp8_weights import quantize_fp8_weights
-
-        model = getattr(trainer.model, "module", trainer.model)  # unwrap DDP
-        q = quantize_fp8_weights(model.lang_model)
-        print(
-            f"FP8 weights: {q['layers']} linear layers, {q['params'] / 1e9:.3f}B weights, "
-            f"{q['bytes_before'] / 1e9:.2f} GB -> {q['bytes_fp8'] / 1e9:.2f} GB"
-        )
+    if compress:
+        compression_eval(trainer, cfg, test_dl, max_batches, compress)
+        return
 
     results = {}
     for split, engine, dl in [
@@ -86,7 +168,7 @@ def evaluate(local_rank, cfg, max_batches, fp8_weights):
     if idist.get_rank() == 0:
         print(
             "=" * 30, "RESULTS",
-            f"({cfg.save_dir}, {cfg.load_from_ckpt}{', FP8 weights' if fp8_weights else ''})",
+            f"({cfg.save_dir}, {cfg.load_from_ckpt})",
             "=" * 30,
         )
         for split, metrics in results.items():
@@ -106,4 +188,4 @@ if __name__ == "__main__":
         torch.cuda.device_count() if torch.cuda.device_count() > 1 else None
     )
     with idist.Parallel("nccl", nproc_per_node=nproc_per_node) as parallel:
-        parallel.run(evaluate, cfg, params.max_batches, params.fp8_weights)
+        parallel.run(evaluate, cfg, params.max_batches, params.compress)
