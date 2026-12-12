@@ -9,7 +9,7 @@
 #SBATCH --output=/pfs/work9/workspace/scratch/ka_uvelk-models/Sign2GPT/logs/slurm-%x-%j.out
 #SBATCH --error=/pfs/work9/workspace/scratch/ka_uvelk-models/Sign2GPT/logs/slurm-%x-%j.err
 
-# Post-training FP8 quantization of the XGLM language model with real FP8 storage and
+# Post-training FP8 weight-only quantization of the XGLM language model with real FP8 storage and
 # kernels (torchao), the same variants and measurements as SpaMo's FP8 evaluation.
 # The training env (PyTorch 2.3) cannot run real FP8, so the evaluation is split:
 #   1. env sign2gpt:     scripts/fp8/dump_llm_inputs.py runs the sign encoder over the
@@ -21,7 +21,7 @@
 # Output: $WS/fp8_eval/<config name>/
 #
 # Usage: sbatch Batch/fp8_llm_eval.sbatch CONFIG [best|latest] [max_batches] [variants...]
-#   default variants: none fp8_w fp8_w_all fp8_w8a8
+#   default variants: none fp8_w
 #   sbatch Batch/fp8_llm_eval.sbatch configs/phoenix2014t/phoenix_stage2_configs/PHX_retrain_s2_config.py
 #   sbatch Batch/fp8_llm_eval.sbatch configs/csldaily/csldaily_stage2_configs/CSL_run_s2_config.py
 # Smoke test: sbatch -p dev_gpu_h100 -t 00:30:00 Batch/fp8_llm_eval.sbatch CONFIG best 3
@@ -32,7 +32,7 @@ CONFIG="$1"
 CKPT="${2:-best}"
 MAX_BATCHES="${3:-}"
 VARIANTS=("${@:4}")
-[ ${#VARIANTS[@]} -eq 0 ] && VARIANTS=(none fp8_w fp8_w_all fp8_w8a8)
+[ ${#VARIANTS[@]} -eq 0 ] && VARIANTS=(none fp8_w)
 WS=/pfs/work9/workspace/scratch/ka_uvelk-models/Sign2GPT
 REPO=/pfs/data6/home/ka/ka_stud/ka_uvelk/models/Sign2GPT
 NAME=$(basename "$CONFIG" .py)

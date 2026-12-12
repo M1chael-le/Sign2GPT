@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 out = Path(sys.argv[1])
-order = ["none", "fp8_w", "fp8_w_all", "fp8_w8a8"]
+order = ["none", "fp8_w"]
 rows = [json.loads((out / f"{v}.json").read_text()) for v in order if (out / f"{v}.json").exists()]
 if not rows:
     sys.exit(f"no results in {out}")
